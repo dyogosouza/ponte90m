@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ponte 3 x 30 m em 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: técnico e direto, como uma prancha de projeto apresentada em sala
+   IDEA: a maquete digital da ponte, girável no celular, com cada peça "etiquetada" como numa prancha
+   PICTURE: o modelo 3D ocupando a tela inteira, com o vale, a água e os aterros
+   COLOUR and TYPE: azul royal da apresentação (#1f3ca0) como cor principal, concreto cinza, vermelho #e53935 de destaque; Archivo
+   LAYOUT: cabeçalho fino, modelo em tela cheia, botões de vista embaixo e ficha da peça tocada */
+:root{color-scheme:light dark;--bg:light-dark(#eef1f6,#0d1220);--ink:light-dark(#121826,#e9edf6);--card:light-dark(#ffffffee,#151c30ee);--blue:#1f3ca0;--red:#e53935;--mut:light-dark(#5a6478,#9aa6bf)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Archivo,system-ui,sans-serif}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+header{position:fixed;top:0;left:0;right:0;padding:12px 16px;display:flex;gap:12px;align-items:center;background:var(--blue);color:#fff;z-index:2}
+header b{font-weight:800;font-size:17px;white-space:nowrap}
+@media(max-width:600px){header span{display:none}#hint{top:50px;padding:0 12px}}
+header span{font-size:13px;opacity:.85}
+#views{position:fixed;left:0;right:0;bottom:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:8px;flex-wrap:wrap;justify-content:center;z-index:2}
+#views button{min-height:44px;padding:0 14px;border-radius:22px;border:0;background:var(--card);color:var(--ink);font:600 14px Archivo,sans-serif;box-shadow:0 2px 8px #0003;cursor:pointer}
+#views button.on{background:var(--blue);color:#fff}
+#views button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+#info{position:fixed;left:12px;right:12px;bottom:72px;max-width:420px;margin:0 auto;background:var(--card);border-radius:14px;padding:14px 16px;box-shadow:0 6px 24px #0004;z-index:3;display:none;backdrop-filter:blur(6px)}
+#info h2{margin:0 0 4px;font-size:18px;color:var(--blue)}
+:root[data-theme=dark] #info h2{color:#8fa6ff}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]) #info h2{color:#8fa6ff}}
+#info p{margin:0 0 4px;font-size:14px}
+#info .num{font-weight:800;color:var(--red);white-space:nowrap}
+#info button{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;background:none;color:var(--mut);font-size:22px;cursor:pointer}
+#hint{position:fixed;top:58px;left:0;right:0;text-align:center;font-size:13px;color:var(--mut);z-index:2;pointer-events:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-weight:600;color:var(--mut)}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="load">Carregando o modelo da ponte...</div>
+<canvas id="c" aria-label="Modelo 3D da ponte"></canvas>
+<header><b>Ponte 3 x 30 m</b><span>Vigas pré-moldadas | Frei Miguelinho (PE)</span></header>
+<div id="hint">Arraste para girar, pince para aproximar e toque numa peça. Para ver as vigas, use Ocultar laje.</div>
+<div id="info" role="dialog" aria-live="polite"><button id="x" aria-label="Fechar">×</button><h2 id="it"></h2><div id="ib"></div></div>
+<nav id="views">
+  <button data-v="3d" class="on">3D</button>
+  <button data-v="lado">Lateral</button>
+  <button data-v="secao">Seção</button>
+  <button data-v="baixo">Por baixo</button>
+  <button id="laje">Ocultar laje</button>
+</nav>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const cv = $('#c');
+const R = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+R.setPixelRatio(Math.min(devicePixelRatio, 2));
+const S = new THREE.Scene();
+const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 2000);
+const ctl = new THREE.OrbitControls(cam, cv);
+ctl.enableDamping = true; ctl.target.set(45, -4, 0);
+S.add(new THREE.HemisphereLight(0xffffff, 0x8a7d66, 0.85));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(40, 60, 50); S.add(sun);
+
+const M = (c, o = {}) => new THREE.MeshLambertMaterial({ color: c, ...o });
+const mat = {
+  conc: M(0xb9bdc4), viga: M(0xd3d6db), asf: M(0x3d4048), pass: M(0xa7abb3), neo: M(0x222222),
+  pil: M(0xaeb3bb), terra: M(0xa8977a), aterro: M(0x8c7556), agua: M(0x3d7fd1, { transparent: true, opacity: 0.55 }),
+  def: M(0x8d939c), faixa: M(0xffffff), sel: M(0xe53935)
+};
+const pick = [];
+function box(w, h, d, x, y, z, m, info) {
+  const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); S.add(o);
+  if (info) { o.userData = info; pick.push(o); } return o;
+}
+// I da longarina (seção no plano y-z, extrudada em x)
+function iShape() {
+  const s = new THREE.Shape(), P = [[-0.35, 0], [0.35, 0], [0.35, -0.15], [0.10, -0.25], [0.10, -1.30], [0.325, -1.50], [0.325, -1.70], [-0.325, -1.70], [-0.325, -1.50], [-0.10, -1.30], [-0.10, -0.25], [-0.35, -0.15]];
+  s.moveTo(P[0][0], P[0][1]); P.slice(1).forEach(p => s.lineTo(p[0], p[1])); return s;
+}
+const GZ = [-5.75, -3.45, -1.15, 1.15, 3.45, 5.75]; // V1 ... V6
+const RES = {
+  1: ['Longarina de borda', 'M TB45 = <span class="num">3.519 kN·m</span> | M ELU = <span class="num">10.678 kN·m</span> | V ELU = <span class="num">1.621 kN</span>', 'Recebe 27% do momento da carga móvel, 1,61 vez a média. É a viga que governa o dimensionamento.'],
+  3: ['Longarina interna', 'M TB45 = <span class="num">2.365 kN·m</span> | M ELU = <span class="num">8.855 kN·m</span> | V ELU = <span class="num">1.428 kN</span>', 'Recebe 18% do momento da carga móvel.']
+};
+const sym = { 1: 1, 6: 1, 2: 3, 3: 3, 4: 3, 5: 3 };
+const spans = [[0.05, 29.95], [30.05, 59.95], [60.05, 89.95]];
+const slabs = [];
+spans.forEach(([a, b], k) => {
+  const L = b - a;
+  GZ.forEach((z, i) => {
+    const g = new THREE.ExtrudeGeometry(iShape(), { depth: L, bevelEnabled: false });
+    const m = new THREE.Mesh(g, mat.viga); m.rotation.y = Math.PI / 2; m.position.set(a, -0.25, z); S.add(m);
+    const v = i + 1, rr = RES[sym[v]];
+    m.userData = { t: `Longarina V${v} (tramo ${k + 1})`, b: `<p>Viga I pré-moldada, h = 1,70 m, vão de 30 m biapoiado.</p><p>${rr[0]}${v === 1 || v === 6 ? '' : ' (valores lidos na V3, usados como referência das vigas internas)'}:</p><p>${rr[1]}</p><p>${rr[2]}</p>` };
+    pick.push(m);
+  });
+  const sl = box(L, 0.2, 13.8, a + L / 2, -0.1, 0, mat.conc, { t: `Laje do tramo ${k + 1}`, b: '<p>Laje de 0,20 m moldada no local sobre as seis longarinas.</p><p>Tabuleiro com 13,80 m: pista de 12,20 m e passeios de 0,80 m.</p>' });
+  slabs.push(sl);
+  slabs.push(box(L, 0.06, 12.2, a + L / 2, 0.03, 0, mat.asf, { t: 'Pista de rolamento', b: '<p>4 faixas, 12,20 m de largura, revestimento asfáltico de 5 cm.</p><p>Carga móvel TB-450 (NBR 7188) com fator 1,423.</p>' }));
+  [-1, 1].forEach(sd => {
+    slabs.push(box(L, 0.25, 0.8, a + L / 2, 0.125, sd * 6.5, mat.pass, { t: 'Passeio e defensa', b: '<p>Passeio de 0,80 m com defensa metálica.</p>' }));
+    slabs.push(box(L, 0.35, 0.1, a + L / 2, 0.65, sd * 6.75, mat.def, { t: 'Defensa metálica', b: '<p>Defensa metálica nas duas bordas do tabuleiro.</p>' }));
+  });
+  [-3.05, 0, 3.05].forEach(z => { for (let x = a + 1; x < b - 2; x += 6) slabs.push(box(3, 0.02, 0.15, x + 1.5, 0.07, z, mat.faixa)); });
+});
+// apoios: travessas, pilares, neoprenes, encontros
+const yTr = -2.0;
+[30, 60].forEach((x, k) => {
+  box(2.0, 1.3, 13.6, x, yTr - 0.65, 0, mat.conc, { t: `Travessa do apoio P${k + 1}`, b: '<p>Travessa de 2,00 x 1,30 m, com 13,60 m de comprimento.</p><p>Recebe duas linhas de neoprene, uma para cada vão (apoio duplo).</p>' });
+  [-4, 4].forEach(z => {
+    const c = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 10, 32), mat.pil); c.position.set(x, yTr - 1.3 - 5, z); S.add(c);
+    c.userData = { t: `Pilar do apoio P${k + 1}`, b: '<p>Pilar circular com 1,30 m de diâmetro e 10 m de altura.</p><p>Dois pilares por apoio, espaçados de 8,00 m.</p>' }; pick.push(c);
+  });
+  [-0.45, 0.45].forEach(dx => GZ.forEach(z => box(0.4, 0.05, 0.5, x + dx, -1.975, z, mat.neo, { t: 'Aparelho de apoio', b: '<p>Neoprene fretado, um sob cada viga em cada linha de apoio.</p><p>36 aparelhos na ponte inteira.</p>' })));
+});
+[[0, -1, 'E1'], [90, 1, 'E2']].forEach(([x, sd, n]) => {
+  box(1.3, 6.5, 13.8, x + sd * 0.0, -2.0 - 3.25, 0, mat.conc, { t: `Encontro ${n}`, b: '<p>Muro frontal com alas, apoiado no terreno natural, logo acima da cota de cheia.</p><p>Os aterros de acesso completam a travessia do vale.</p>' });
+  GZ.forEach(z => box(0.4, 0.05, 0.5, x - sd * 0.45, -1.975, z, mat.neo, { t: 'Aparelho de apoio', b: '<p>Neoprene fretado, um sob cada viga em cada linha de apoio.</p><p>36 aparelhos na ponte inteira.</p>' }));
+});
+// terreno (perfil extrudado) e aterros
+const TN = [[-60, -2.2], [-30, -4.6], [-28, -4.99], [-17.1, -6.83], [-13.8, -7.18], [2.5, -8.25], [7.5, -8.62], [13.3, -8.99], [20.5, -9.3], [26.2, -9.57], [28.2, -9.73], [42, -10.06], [47, -10.22], [49.9, -9.9], [55.6, -9.94], [63.8, -9.88], [69.2, -9.34], [72.9, -9.17], [79.1, -8.76], [89.2, -8.08], [108.8, -6.78], [140, -3.2]];
+{
+  const s = new THREE.Shape(); s.moveTo(TN[0][0], -16); TN.forEach(p => s.lineTo(p[0], p[1])); s.lineTo(TN[TN.length - 1][0], -16);
+  const g = new THREE.ExtrudeGeometry(s, { depth: 70, bevelEnabled: false }); const t = new THREE.Mesh(g, mat.terra); t.position.z = -35; S.add(t);
+  t.userData = { t: 'Terreno natural', b: '<p>Perfil do vale tirado do projeto rodoviário da disciplina.</p>' }; pick.push(t);
+  const tn = (x) => { for (let i = 1; i < TN.length; i++) if (x <= TN[i][0]) { const [x0, z0] = TN[i - 1], [x1, z1] = TN[i]; return z0 + (z1 - z0) * (x - x0) / (x1 - x0); } return -3; };
+  [[-40, -0.65], [90.65, 130]].forEach(([a, b]) => {
+    const sh = new THREE.Shape(); sh.moveTo(a, -0.3); sh.lineTo(b, -0.3);
+    for (let x = b; x >= a; x -= 2) sh.lineTo(x, tn(x)); sh.lineTo(a, tn(a));
+    const ag = new THREE.ExtrudeGeometry(sh, { depth: 14, bevelEnabled: false }); const am = new THREE.Mesh(ag, mat.aterro); am.position.z = -7; S.add(am);
+    am.userData = { t: 'Aterro de acesso', b: '<p>Aterro compactado entre o terreno natural e o greide (cota 306,00).</p>' }; pick.push(am);
+    box(b - a, 0.3, 13.8, (a + b) / 2, -0.15, 0, mat.asf);
+  });
+  const w = new THREE.Mesh(new THREE.PlaneGeometry(92, 40), mat.agua); w.rotation.x = -Math.PI / 2; w.position.set(45, -8.9, 0); S.add(w);
+  w.userData = { t: 'Máxima enchente', b: '<p>Cota 297,00. O fundo das vigas fica 6,95 m acima da cheia.</p>' }; pick.push(w);
+}
+// interação
+const info = $('#info'); let selObj = null, selMat = null;
+function show(o) {
+  if (selObj) selObj.material = selMat;
+  if (!o) { info.style.display = 'none'; selObj = null; return; }
+  selObj = o; selMat = o.material; if (o.material !== mat.agua) o.material = mat.sel;
+  $('#it').textContent = o.userData.t; $('#ib').innerHTML = o.userData.b; info.style.display = 'block';
+}
+$('#x').onclick = () => show(null);
+const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(); let down = null;
+cv.addEventListener('pointerdown', e => down = [e.clientX, e.clientY]);
+cv.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 6) return;
+  const r = cv.getBoundingClientRect(); v2.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+  ray.setFromCamera(v2, cam); const h = ray.intersectObjects(pick.filter(o => o.visible), false);
+  show(h.length ? h[0].object : null); $('#hint').style.display = 'none';
+});
+const V = { '3d': [[-18, 18, 40], [45, -4, 0]], lado: [[45, -4, 95], [45, -5, 0]], secao: [[-28, -1, 0], [30, -5, 0]], baixo: [[18, -8.5, 16], [42, -2, 0]] };
+function go(k) { const [p, t] = V[k]; const f = innerWidth < 600 ? 1.9 : 1; cam.position.set(t[0] + (p[0] - t[0]) * f, t[1] + (p[1] - t[1]) * f, t[2] + (p[2] - t[2]) * f); ctl.target.set(...t); ctl.update(); document.querySelectorAll('#views [data-v]').forEach(b => b.classList.toggle('on', b.dataset.v === k)); }
+document.querySelectorAll('#views [data-v]').forEach(b => b.onclick = () => go(b.dataset.v));
+let lajeOn = true;
+$('#laje').onclick = () => { lajeOn = !lajeOn; slabs.forEach(s => s.visible = lajeOn); $('#laje').textContent = lajeOn ? 'Ocultar laje' : 'Mostrar laje'; $('#laje').classList.toggle('on', !lajeOn); };
+function size() { const w = innerWidth, h = innerHeight; R.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < 600 ? 55 : 40; cam.updateProjectionMatrix(); }
+addEventListener('resize', size); size(); go('3d');
+$('#load').remove();
+(function loop() { ctl.update(); R.render(S, cam); requestAnimationFrame(loop); })();
+}
+</script>
+</body>
+</html>
