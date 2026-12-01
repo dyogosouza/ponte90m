@@ -31,7 +31,6 @@ header span{font-size:13px;opacity:.85}
 :root[data-theme=dark] #info h2{color:#8fa6ff}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) #info h2{color:#8fa6ff}}
 #info p{margin:0 0 4px;font-size:14px}
-#info .num{font-weight:800;color:var(--red);white-space:nowrap}
 #info button{position:absolute;top:6px;right:6px;width:40px;height:40px;border:0;background:none;color:var(--mut);font-size:22px;cursor:pointer}
 #hint{position:fixed;top:58px;left:0;right:0;text-align:center;font-size:13px;color:var(--mut);z-index:2;pointer-events:none}
 #load{position:fixed;inset:0;display:grid;place-items:center;font-weight:600;color:var(--mut)}
@@ -83,11 +82,6 @@ function iShape() {
   s.moveTo(P[0][0], P[0][1]); P.slice(1).forEach(p => s.lineTo(p[0], p[1])); return s;
 }
 const GZ = [-5.75, -3.45, -1.15, 1.15, 3.45, 5.75]; // V1 ... V6
-const RES = {
-  1: ['Longarina de borda', 'M TB45 = <span class="num">3.519 kN·m</span> | M ELU = <span class="num">10.678 kN·m</span> | V ELU = <span class="num">1.621 kN</span>', 'Recebe 27% do momento da carga móvel, 1,61 vez a média. É a viga que governa o dimensionamento.'],
-  3: ['Longarina interna', 'M TB45 = <span class="num">2.365 kN·m</span> | M ELU = <span class="num">8.855 kN·m</span> | V ELU = <span class="num">1.428 kN</span>', 'Recebe 18% do momento da carga móvel.']
-};
-const sym = { 1: 1, 6: 1, 2: 3, 3: 3, 4: 3, 5: 3 };
 const spans = [[0.05, 29.95], [30.05, 59.95], [60.05, 89.95]];
 const slabs = [];
 spans.forEach(([a, b], k) => {
@@ -95,13 +89,13 @@ spans.forEach(([a, b], k) => {
   GZ.forEach((z, i) => {
     const g = new THREE.ExtrudeGeometry(iShape(), { depth: L, bevelEnabled: false });
     const m = new THREE.Mesh(g, mat.viga); m.rotation.y = Math.PI / 2; m.position.set(a, -0.25, z); S.add(m);
-    const v = i + 1, rr = RES[sym[v]];
-    m.userData = { t: `Longarina V${v} (tramo ${k + 1})`, b: `<p>Viga I pré-moldada, h = 1,70 m, vão de 30 m biapoiado.</p><p>${rr[0]}${v === 1 || v === 6 ? '' : ' (valores lidos na V3, usados como referência das vigas internas)'}:</p><p>${rr[1]}</p><p>${rr[2]}</p>` };
+    const v = i + 1;
+    m.userData = { t: `Longarina V${v} (tramo ${k + 1})`, b: `<p>Viga I pré-moldada com 1,70 m de altura, vão de 30 m biapoiado.</p><p>${v === 1 || v === 6 ? 'Longarina de borda.' : 'Longarina interna.'} São seis vigas espaçadas de 2,30 m.</p>` };
     pick.push(m);
   });
   const sl = box(L, 0.2, 13.8, a + L / 2, -0.1, 0, mat.conc, { t: `Laje do tramo ${k + 1}`, b: '<p>Laje de 0,20 m moldada no local sobre as seis longarinas.</p><p>Tabuleiro com 13,80 m: pista de 12,20 m e passeios de 0,80 m.</p>' });
   slabs.push(sl);
-  slabs.push(box(L, 0.06, 12.2, a + L / 2, 0.03, 0, mat.asf, { t: 'Pista de rolamento', b: '<p>4 faixas, 12,20 m de largura, revestimento asfáltico de 5 cm.</p><p>Carga móvel TB-450 (NBR 7188) com fator 1,423.</p>' }));
+  slabs.push(box(L, 0.06, 12.2, a + L / 2, 0.03, 0, mat.asf, { t: 'Pista de rolamento', b: '<p>4 faixas, 12,20 m de largura, revestimento asfáltico de 5 cm.</p>' }));
   [-1, 1].forEach(sd => {
     slabs.push(box(L, 0.25, 0.8, a + L / 2, 0.125, sd * 6.5, mat.pass, { t: 'Passeio e defensa', b: '<p>Passeio de 0,80 m com defensa metálica.</p>' }));
     slabs.push(box(L, 0.35, 0.1, a + L / 2, 0.65, sd * 6.75, mat.def, { t: 'Defensa metálica', b: '<p>Defensa metálica nas duas bordas do tabuleiro.</p>' }));
